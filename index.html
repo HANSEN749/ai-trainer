@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#f7f8f5">
+  <title>AI 训练师 · 备赛题库</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <button class="brand" type="button" data-route="practice" aria-label="返回练习首页">
+        <span class="brand-mark">AI</span>
+        <span>
+          <strong>训练师题库</strong>
+          <small>上海选拔赛备赛</small>
+        </span>
+      </button>
+      <nav class="main-nav" aria-label="主导航">
+        <button class="nav-item active" type="button" data-route="practice">刷题</button>
+        <button class="nav-item" type="button" data-route="mistakes">错题</button>
+        <button class="nav-item" type="button" data-route="handwrite">代码训练</button>
+        <button class="nav-item" type="button" data-route="progress">进度</button>
+      </nav>
+      <div class="today-score" title="今日已完成题数">
+        <span>今日</span>
+        <strong id="todayCount">0</strong>
+      </div>
+    </header>
+
+    <main id="app" tabindex="-1"></main>
+  </div>
+
+  <template id="practiceHomeTemplate">
+    <section class="dashboard-view">
+      <div class="page-heading">
+        <div>
+          <p class="eyebrow">PRACTICE</p>
+          <h1>选择训练</h1>
+          <p id="welcomeLine" class="subtle"></p>
+        </div>
+        <div class="heading-actions">
+          <button class="primary-button" type="button" id="quickStart">开始 10 题</button>
+        </div>
+      </div>
+
+      <div class="stat-strip" id="statStrip"></div>
+
+      <section class="setup-panel" aria-labelledby="setupTitle">
+        <div class="section-title-row">
+          <div>
+            <p class="eyebrow">CUSTOM SET</p>
+            <h2 id="setupTitle">专项练习</h2>
+          </div>
+          <span id="matchCount" class="count-label"></span>
+        </div>
+        <div class="setup-grid">
+          <fieldset>
+            <legend>知识模块</legend>
+            <div class="choice-grid" id="categoryChoices"></div>
+          </fieldset>
+          <fieldset>
+            <legend>难度</legend>
+            <div class="segmented" id="difficultyChoices"></div>
+          </fieldset>
+          <fieldset>
+            <legend>题量</legend>
+            <div class="segmented" id="countChoices"></div>
+          </fieldset>
+          <fieldset class="preference-field">
+            <legend>AI 出题方向</legend>
+            <div class="preference-grid" id="preferenceChoices"></div>
+            <input id="customFocus" class="focus-input" type="text" maxlength="80" placeholder="自定义方向，例如：目标检测指标计算、代码纠错">
+          </fieldset>
+          <div class="start-actions">
+            <button class="secondary-button full-width" type="button" id="generateCustom">AI 出新题</button>
+            <button class="primary-button full-width" type="button" id="startCustom">练习题库</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="material-panel" aria-labelledby="materialTitle">
+        <div class="section-title-row">
+          <div>
+            <p class="eyebrow">SOURCE MATERIALS</p>
+            <h2 id="materialTitle">出题资料库</h2>
+          </div>
+          <div class="material-heading-actions">
+            <span id="materialCount" class="count-label">0 份资料</span>
+            <button class="text-button" type="button" id="toggleMaterialTrash">回收站</button>
+          </div>
+        </div>
+        <div class="material-inputs">
+          <label class="file-picker">
+            <input id="materialFile" type="file" accept=".pdf,.txt,.md,text/plain,application/pdf">
+            <span>上传 PDF / 文本</span>
+          </label>
+          <textarea id="materialText" placeholder="粘贴培训重点、考试范围、样题或你的笔记……"></textarea>
+          <button class="secondary-button" type="button" id="addMaterialText">添加文字资料</button>
+        </div>
+        <div class="material-list" id="materialList"></div>
+      </section>
+
+      <section class="module-section" aria-labelledby="moduleTitle">
+        <div class="section-title-row">
+          <div>
+            <p class="eyebrow">MODULES</p>
+            <h2 id="moduleTitle">按模块突破</h2>
+          </div>
+        </div>
+        <div class="module-grid" id="moduleGrid"></div>
+      </section>
+    </section>
+  </template>
+
+  <template id="quizTemplate">
+    <section class="quiz-view">
+      <div class="quiz-topline">
+        <button class="text-button" type="button" id="exitQuiz">退出练习</button>
+        <div class="quiz-progress-wrap">
+          <div class="quiz-meta"><span id="questionIndex"></span><span id="quizScore"></span></div>
+          <div class="progress-track"><span id="quizProgress"></span></div>
+        </div>
+        <button class="icon-text-button" type="button" id="favoriteQuestion" aria-pressed="false">收藏</button>
+      </div>
+      <article class="question-panel">
+        <div class="question-tags" id="questionTags"></div>
+        <h1 id="questionText"></h1>
+        <pre class="code-block hidden" id="questionCode"><code></code></pre>
+        <div class="options-list" id="optionsList"></div>
+        <p class="multi-hint hidden" id="multiHint">多选题：请选择全部正确答案</p>
+        <div class="answer-feedback hidden" id="answerFeedback"></div>
+        <button class="expand-trigger hidden" type="button" id="expandKnowledge">拓展了解</button>
+        <section class="knowledge-expansion hidden" id="knowledgeExpansion" aria-labelledby="knowledgeTitle">
+          <div class="knowledge-heading">
+            <div>
+              <p class="eyebrow">AI DEEP DIVE</p>
+              <h2 id="knowledgeTitle">知识点拓展</h2>
+            </div>
+            <span class="source-mode" id="sourceMode">AI 正在整理</span>
+          </div>
+          <div class="knowledge-loading" id="knowledgeLoading">
+            <strong>原解析已显示</strong>
+            <span>正在整理原理、选项陷阱和实操联系……</span>
+          </div>
+          <div class="knowledge-content hidden" id="knowledgeContent"></div>
+          <div class="knowledge-error hidden" id="knowledgeError">
+            <span id="knowledgeErrorText"></span>
+            <button class="secondary-button" type="button" id="retryExpansion">重新整理</button>
+          </div>
+          <div class="knowledge-tools hidden" id="knowledgeTools">
+            <button class="secondary-button" type="button" id="generateVariant">生成一道变式题</button>
+          </div>
+          <div class="followup-area hidden" id="followupArea">
+            <div class="followup-messages" id="followupMessages"></div>
+            <form class="followup-form" id="followupForm">
+              <input id="followupInput" type="text" maxlength="500" autocomplete="off" placeholder="继续追问这个知识点……">
+              <button class="primary-button" type="submit">发送</button>
+            </form>
+          </div>
+        </section>
+        <div class="question-actions">
+          <button class="secondary-button" type="button" id="skipQuestion">暂时跳过</button>
+          <button class="primary-button" type="button" id="submitAnswer" disabled>确认答案</button>
+        </div>
+      </article>
+    </section>
+  </template>
+
+  <template id="resultTemplate">
+    <section class="result-view">
+      <div class="result-summary">
+        <p class="eyebrow">SESSION COMPLETE</p>
+        <div class="result-ring" id="resultRing"><strong id="resultPercent"></strong><span>正确率</span></div>
+        <h1 id="resultTitle"></h1>
+        <p id="resultNote" class="subtle"></p>
+        <div class="result-stats" id="resultStats"></div>
+        <div class="result-actions">
+          <button class="secondary-button" type="button" data-route="practice">返回题库</button>
+          <button class="primary-button" type="button" id="retryMistakes">重练本组错题</button>
+        </div>
+      </div>
+      <div class="result-list" id="resultList"></div>
+    </section>
+  </template>
+
+  <template id="mistakesTemplate">
+    <section class="list-view">
+      <div class="page-heading">
+        <div>
+          <p class="eyebrow">REVIEW</p>
+          <h1>错题本</h1>
+          <p class="subtle" id="mistakeSubtitle"></p>
+        </div>
+        <button class="primary-button" type="button" id="practiceMistakes">重练错题</button>
+      </div>
+      <div class="filter-row" id="mistakeFilters"></div>
+      <div class="question-list" id="mistakeList"></div>
+    </section>
+  </template>
+
+  <template id="handwriteTemplate">
+    <section class="handwrite-view">
+      <div class="page-heading compact-heading">
+        <div>
+          <p class="eyebrow">WRITE FROM MEMORY</p>
+          <h1>代码训练</h1>
+          <p class="subtle">独立输入完整答案，再核对参考实现。</p>
+        </div>
+        <div class="prompt-counter" id="promptCounter"></div>
+      </div>
+      <div class="handwrite-layout">
+        <aside class="prompt-panel">
+          <div class="prompt-tags" id="promptTags"></div>
+          <h2 id="promptTitle"></h2>
+          <p id="promptText"></p>
+          <div class="prompt-actions">
+            <button class="secondary-button" type="button" id="prevPrompt">上一题</button>
+            <button class="secondary-button" type="button" id="nextPrompt">下一题</button>
+          </div>
+          <div class="review-actions">
+            <button class="secondary-button full-width" type="button" id="revealReference">查看参考答案</button>
+            <button class="primary-button full-width" type="button" id="aiReviewAnswer">AI 批改</button>
+          </div>
+          <div class="reference-answer hidden" id="referenceAnswer"></div>
+          <div class="ai-review hidden" id="aiReview"></div>
+        </aside>
+        <section class="typing-panel">
+          <div class="typing-toolbar">
+            <span>你的答案</span>
+            <div class="toolbar-spacer"></div>
+            <span id="answerLength">0 字</span>
+            <button class="text-button danger-text" type="button" id="clearTypedAnswer">清空</button>
+          </div>
+          <textarea id="typedAnswer" spellcheck="false" autocomplete="off" placeholder="在这里输入代码、公式或完整解题步骤……"></textarea>
+          <div class="self-check hidden" id="selfCheck">
+            <span>本题掌握情况</span>
+            <button type="button" data-rating="again">需要重练</button>
+            <button type="button" data-rating="hard">基本会做</button>
+            <button type="button" data-rating="easy">熟练掌握</button>
+          </div>
+        </section>
+      </div>
+    </section>
+  </template>
+
+  <template id="progressTemplate">
+    <section class="progress-view">
+      <div class="page-heading">
+        <div>
+          <p class="eyebrow">PROGRESS</p>
+          <h1>训练进度</h1>
+          <p class="subtle">正确率比题量更重要，稳定性比单次高分更重要。</p>
+        </div>
+        <button class="secondary-button danger-text" type="button" id="resetProgress">重置记录</button>
+      </div>
+      <div class="progress-overview" id="progressOverview"></div>
+      <section class="analysis-section">
+        <div class="section-title-row"><h2>模块掌握度</h2></div>
+        <div class="mastery-list" id="masteryList"></div>
+      </section>
+      <section class="analysis-section">
+        <div class="section-title-row"><h2>最近训练</h2></div>
+        <div class="history-list" id="historyList"></div>
+      </section>
+    </section>
+  </template>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script src="app.js"></script>
+</body>
+</html>
